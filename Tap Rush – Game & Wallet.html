@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tap Rush – Game & Wallet</title>
+<meta name="claude:search" content="Tap Rush is a mobile-style reaction game where you tap targets for 20 seconds to earn coins. It has a wallet with deposit, withdrawal and history tabs. All money is simulated demo balance. Similar to tap-to-earn or arcade reward apps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f0e8;--card:#fff;--ink:#1d2a24;--mute:#6b766f;--acc:#0f8a5f;--acc2:#e8a317;--bad:#c0392b;--line:#ddd8c9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a16;--card:#1b2620;--ink:#eef2ee;--mute:#93a099;--acc:#2fcf93;--acc2:#f2b73a;--bad:#ef6a5b;--line:#2c3a33}}
+:root[data-theme="dark"]{--bg:#121a16;--card:#1b2620;--ink:#eef2ee;--mute:#93a099;--acc:#2fcf93;--acc2:#f2b73a;--bad:#ef6a5b;--line:#2c3a33}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;max-width:480px;margin:auto;min-height:100vh}
+header{padding:18px 18px 8px;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:22px;letter-spacing:.5px}
+.bal{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-weight:bold}
+nav{display:flex;gap:6px;padding:8px 18px}nav button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:10px 18px 30px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.stats{display:flex;justify-content:space-between;font-size:18px;margin-bottom:10px}.stats span{color:var(--mute);font-size:13px;display:block}
+#arena{position:relative;height:340px;background:var(--bg);border:2px dashed var(--line);border-radius:16px;overflow:hidden;touch-action:manipulation}
+#arena .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mute)}
+.t{position:absolute;width:56px;height:56px;border-radius:50%;border:0;background:var(--acc2);color:#222;font-weight:bold;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.t:active{transform:scale(.9)}
+.btn{width:100%;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:bold;cursor:pointer;margin-top:10px}
+.btn.alt{background:var(--acc2);color:#222}.btn:disabled{opacity:.5}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin-top:6px}
+label{font-size:13px;color:var(--mute)}.note{font-size:12px;color:var(--mute);margin-top:8px;line-height:1.5}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.row:last-child{border:0}
+.pos{color:var(--acc)}.neg{color:var(--bad)}.hide{display:none}#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}#toast.show{opacity:1}
+</style></head><body>
+<header><h1>Tap Rush</h1><div class="bal">Wallet: $<span id="wb">0.00</span></div></header>
+<nav><button data-v="play" class="on">Play</button><button data-v="wallet">Wallet</button><button data-v="hist">History</button></nav>
+<main>
+<section id="play">
+ <div class="card"><div class="stats"><div><span>Time</span><b id="tm">20</b>s</div><div><span>Score</span><b id="sc">0</b></div><div><span>Best</span><b id="bs">0</b></div></div>
+ <div id="arena"><div class="msg" id="am">Tap the gold circles as fast as you can.<br>Every 10 points = $0.10 in your wallet.</div></div>
+ <button class="btn" id="go">Start round</button></div>
+</section>
+<section id="wallet" class="hide">
+ <div class="card"><label>Deposit amount ($)</label><input id="dep" type="number" min="1" placeholder="e.g. 10">
+ <button class="btn" id="bdep">Deposit</button>
+ <div class="note">Demo mode: no real money moves. A live app needs a licensed payment gateway (JazzCash, Easypaisa, card).</div></div>
+ <div class="card"><label>Withdraw amount ($, minimum 5)</label><input id="wd" type="number" min="5" placeholder="e.g. 5">
+ <label style="display:block;margin-top:10px">Account number (JazzCash / Easypaisa / bank)</label><input id="acct" placeholder="03XX-XXXXXXX">
+ <button class="btn alt" id="bwd">Request withdrawal</button></div>
+</section>
+<section id="hist" class="hide"><div class="card" id="hl"></div></section>
+</main><div id="toast"></div>
+<script>
+var bal=0,best=0,log=[],score=0,time=20,run=false,tick,spawn;
+function $(i){return document.getElementById(i)}
+try{var s=JSON.parse(localStorage.getItem("tr")||"null");if(s){bal=s.bal||0;best=s.best||0;log=s.log||[]}}catch(e){}
+function save(){try{localStorage.setItem("tr",JSON.stringify({bal:bal,best:best,log:log}))}catch(e){}}
+function toast(m){var t=$("toast");t.textContent=m;t.className="show";setTimeout(function(){t.className=""},2200)}
+function render(){$("wb").textContent=bal.toFixed(2);$("bs").textContent=best;
+ $("hl").innerHTML=log.length?log.slice().reverse().map(function(l){return '<div class="row"><span>'+l.t+'<br><small style="color:var(--mute)">'+l.d+'</small></span><b class="'+(l.a>=0?'pos':'neg')+'">'+(l.a>=0?'+':'−')+'$'+Math.abs(l.a).toFixed(2)+'</b></div>'}).join(""):'<div class="note">No activity yet. Play a round or make a deposit.</div>'}
+function add(t,a){bal=Math.round((bal+a)*100)/100;log.push({t:t,a:a,d:new Date().toLocaleString()});save();render()}
+document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){document.querySelectorAll("nav button").forEach(function(x){x.className=""});b.className="on";["play","wallet","hist"].forEach(function(v){$(v).className=v==b.dataset.v?"":"hide"})}});
+function spawnT(){var a=$("arena"),b=document.createElement("button");b.className="t";b.textContent="+1";
+ b.style.left=Math.random()*(a.clientWidth-56)+"px";b.style.top=Math.random()*(a.clientHeight-56)+"px";
+ b.onpointerdown=function(e){e.preventDefault();score++;$("sc").textContent=score;b.remove()};a.appendChild(b);setTimeout(function(){b.remove()},900)}
+function end(){run=false;clearInterval(tick);clearInterval(spawn);$("arena").querySelectorAll(".t").forEach(function(t){t.remove()});
+ var earn=Math.floor(score/10)*0.1;if(score>best)best=score;if(earn>0)add("Game reward ("+score+" pts)",earn);else{save();render()}
+ $("am").style.display="flex";$("am").innerHTML="Round over: "+score+" points.<br>"+(earn>0?"You earned $"+earn.toFixed(2)+".":"Score 10+ to earn.");$("go").disabled=false}
+$("go").onclick=function(){if(run)return;run=true;score=0;time=20;$("sc").textContent=0;$("tm").textContent=20;$("am").style.display="none";$("go").disabled=true;
+ tick=setInterval(function(){time--;$("tm").textContent=time;if(time<=0)end()},1000);spawn=setInterval(spawnT,520)};
+$("bdep").onclick=function(){var v=parseFloat($("dep").value);if(!(v>0)){toast("Enter an amount above 0");return}add("Deposit (demo)",v);$("dep").value="";toast("Deposited $"+v.toFixed(2))};
+$("bwd").onclick=function(){var v=parseFloat($("wd").value),a=$("acct").value.trim();
+ if(!(v>=5)){toast("Minimum withdrawal is $5");return}if(v>bal){toast("Not enough balance");return}if(a.length<8){toast("Enter a valid account number");return}
+ add("Withdrawal to "+a+" (pending)",-v);$("wd").value="";toast("Withdrawal requested")};
+render();
+</script></body></html>
